@@ -103,6 +103,29 @@ ReelTuck.slnx
 
 App tìm công cụ theo thứ tự: cạnh `ReelTuck.exe` → `tools\` cạnh exe → `%LOCALAPPDATA%\ReelTuck\` → `PATH`.
 
+## Ký số (Code signing policy)
+
+Từ các bản phát hành sau 1.0.0, `ReelTuck.exe` được build tự động bằng GitHub Actions và ký số.
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+Xem [Code signing policy](CODE_SIGNING_POLICY.md): ai được duyệt ký, quyền riêng tư, cách gỡ cài đặt.
+
+### Phát hành bản mới
+
+1. Cập nhật `<Version>` trong `src/ReelTuck.App/ReelTuck.App.csproj` (ví dụ `1.0.1`) và commit.
+2. Gắn tag rồi đẩy lên:
+   ```powershell
+   git tag v1.0.1
+   git push origin v1.0.1
+   ```
+3. Workflow [Build & Release](.github/workflows/build.yml) sẽ test, build, gửi yêu cầu ký lên SignPath
+   (người duyệt bấm **Approve** trên SignPath), rồi tự tạo GitHub Release kèm file zip và mã SHA-256.
+   Tag có hậu tố như `v1.1.0-beta.1` sẽ được đánh dấu *pre-release*.
+
+## Gỡ cài đặt
+
+ReelTuck chạy trực tiếp, không cài vào hệ thống. Muốn gỡ: xóa thư mục chứa `ReelTuck.exe`,
+rồi xóa `%APPDATA%\ReelTuck` và `%LOCALAPPDATA%\ReelTuck`.
+
 ## Giấy phép & bản quyền
 
 - Mã nguồn ReelTuck: [MIT](LICENSE).

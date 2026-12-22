@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Artifact configuration cho dự án ReelTuck trên SignPath.io.
+  SignPath KHÔNG đọc file này từ repo: dán nội dung vào SignPath (Project → Artifact configurations)
+  và đặt làm mặc định. Giữ bản ở đây để minh bạch và theo dõi thay đổi.
+
+  Artifact là file zip do actions/upload-artifact tạo từ thư mục publish, nên phần tử gốc là <zip-file>
+  và ReelTuck.exe nằm ngay ở gốc zip. Tham số "version" do workflow truyền vào
+  (.github/workflows/build.yml, bước "Sign with SignPath").
+-->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <zip-file>
+    <pe-file path="ReelTuck.exe" product-name="ReelTuck" product-version="${version}">
+      <authenticode-sign />
+    </pe-file>
+  </zip-file>
+</artifact-configuration>

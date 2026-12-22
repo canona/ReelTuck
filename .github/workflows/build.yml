@@ -1,0 +1,181 @@
+# Build, test và đóng gói ReelTuck. Khi đẩy tag vX.Y.Z: ký số qua SignPath (nếu đã cấu hình) rồi tạo GitHub Release.
+#
+# Cấu hình ký số (Settings → Secrets and variables → Actions), xem CODE_SIGNING_POLICY.md:
+#   Secret   SIGNPATH_API_TOKEN            token của user CI có quyền "submitter" trong SignPath
+#   Variable SIGNPATH_ORGANIZATION_ID      bật bước ký khi biến này có giá trị
+#   Variable SIGNPATH_PROJECT_SLUG         mặc định: ReelTuck
+#   Variable SIGNPATH_SIGNING_POLICY_SLUG  mặc định: release-signing
+# Chưa cấu hình thì workflow vẫn chạy bình thường và phát hành bản chưa ký.
+
+name: Build & Release
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  build:
+    name: Build, test & package
+    runs-on: windows-latest   # SignPath (OSS) yêu cầu mọi job trước bước ký chạy trên runner do GitHub cung cấp
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      package: ${{ steps.version.outputs.package }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+      signed: ${{ steps.collect.outputs.signed }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Determine version
+        id: version
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            $version = $env:GITHUB_REF_NAME -replace '^v', ''
+          } else {
+            $base = ([xml](Get-Content src/ReelTuck.App/ReelTuck.App.csproj)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+            $version = "$base-dev.$env:GITHUB_RUN_NUMBER"
+          }
+          if ($version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') { throw "Tag phải có dạng vX.Y.Z hoặc vX.Y.Z-beta.1 (nhận được: $version)" }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "package=ReelTuck-$version-win-x64" >> $env:GITHUB_OUTPUT
+          "prerelease=$($version.Contains('-').ToString().ToLower())" >> $env:GITHUB_OUTPUT
+          Write-Host "Version: $version"
+
+      - name: Test
+        run: dotnet test ReelTuck.slnx -c Release
+
+      - name: Publish
+        shell: pwsh
+        run: |
+          $out = "stage/${{ steps.version.outputs.package }}"
+          dotnet publish src/ReelTuck.App -c Release -r win-x64 --self-contained false `
+            -p:PublishSingleFile=true -p:DebugType=none -p:Version=${{ steps.version.outputs.version }} -o $out
+          Copy-Item LICENSE, THIRD_PARTY_NOTICES.md $out
+          Get-ChildItem -Recurse $out | Select-Object FullName, Length
+
+      - name: Upload unsigned build
+        id: upload-unsigned
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.version.outputs.package }}-unsigned
+          path: stage/${{ steps.version.outputs.package }}/
+          if-no-files-found: error
+
+      - name: Sign with SignPath
+        if: github.ref_type == 'tag' && vars.SIGNPATH_ORGANIZATION_ID != ''
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'ReelTuck' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
+          github-artifact-id: ${{ steps.upload-unsigned.outputs.artifact-id }}
+          parameters: |
+            version: ${{ toJSON(steps.version.outputs.version) }}
+          wait-for-completion: true
+          # release-signing cần người duyệt bấm Approve trên SignPath: chờ tối đa 1 giờ
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signed
+
+      - name: Collect package
+        id: collect
+        shell: pwsh
+        run: |
+          $pkg = "${{ steps.version.outputs.package }}"
+          $signed = Test-Path signed/ReelTuck.exe
+          $source = if ($signed) { 'signed' } else { "stage/$pkg" }
+          New-Item -ItemType Directory -Force "final/$pkg", dist | Out-Null
+          Copy-Item "$source/*" "final/$pkg" -Recurse
+
+          $sig = Get-AuthenticodeSignature "final/$pkg/ReelTuck.exe"
+          Write-Host "Authenticode: $($sig.Status) $($sig.SignerCertificate.Subject)"
+          if ($signed -and $sig.Status -ne 'Valid') { throw "Chữ ký không hợp lệ: $($sig.StatusMessage)" }
+          "signed=$($signed.ToString().ToLower())" >> $env:GITHUB_OUTPUT
+
+          Push-Location final
+          7z a -tzip -mx=9 "../dist/$pkg.zip" $pkg | Out-Null
+          Pop-Location
+          $hash = (Get-FileHash "dist/$pkg.zip" -Algorithm SHA256).Hash.ToLower()
+          "$hash  $pkg.zip" | Out-File -Encoding ascii "dist/$pkg.zip.sha256"
+          Write-Host "SHA-256: $hash"
+
+      - name: Upload package
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.version.outputs.package }}
+          path: dist/
+          if-no-files-found: error
+
+  release:
+    name: GitHub Release
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download package
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.build.outputs.package }}
+          path: dist
+
+      - name: Create or update release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.build.outputs.version }}
+          PACKAGE: ${{ needs.build.outputs.package }}
+          PRERELEASE: ${{ needs.build.outputs.prerelease }}
+          SIGNED: ${{ needs.build.outputs.signed }}
+        run: |
+          set -euo pipefail
+          hash=$(cut -d' ' -f1 "dist/$PACKAGE.zip.sha256")
+          if [ "$SIGNED" = "true" ]; then
+            signing="\`ReelTuck.exe\` đã được ký số. Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org). Xem [Code signing policy](https://github.com/$GITHUB_REPOSITORY/blob/main/CODE_SIGNING_POLICY.md)."
+          else
+            signing="Bản này **chưa được ký số**: Windows SmartScreen có thể cảnh báo, bấm **More info → Run anyway** để chạy."
+          fi
+          cat > notes.md <<EOF
+          ## Tải về & cài đặt
+
+          1. Tải **\`$PACKAGE.zip\`** ở mục *Assets* bên dưới và giải nén.
+          2. Cài thành phần cần thiết nếu máy chưa có (mở Terminal):
+             \`\`\`powershell
+             winget install Microsoft.DotNet.DesktopRuntime.8   # bắt buộc
+             winget install Gyan.FFmpeg                         # nên có: video 1080p+ và MP3
+             winget install OpenJS.NodeJS.LTS                   # nên có: YouTube cần JS runtime
+             \`\`\`
+          3. Mở \`ReelTuck.exe\`. Lần đầu app tự tải **yt-dlp**.
+
+          $signing
+
+          SHA-256 của \`$PACKAGE.zip\`: \`$hash\`
+
+          Bản zip không kèm yt-dlp, FFmpeg hay Node.js. Xem [THIRD_PARTY_NOTICES.md](https://github.com/$GITHUB_REPOSITORY/blob/main/THIRD_PARTY_NOTICES.md).
+          EOF
+
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            flags=()
+            if [ "$PRERELEASE" = "true" ]; then flags+=(--prerelease); else flags+=(--latest); fi
+            gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --title "ReelTuck $VERSION" \
+              --notes-file notes.md --generate-notes "${flags[@]}"
+          fi

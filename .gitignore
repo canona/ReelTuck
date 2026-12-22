@@ -3,6 +3,9 @@
 [Oo]bj/
 publish/
 dist/
+stage/
+final/
+signed/
 artifacts/
 TestResults/
 *.binlog
