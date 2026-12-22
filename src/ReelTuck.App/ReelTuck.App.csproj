@@ -1,0 +1,46 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>ReelTuck</AssemblyName>
+    <RootNamespace>ReelTuck.App</RootNamespace>
+    <Product>ReelTuck</Product>
+    <AssemblyTitle>ReelTuck</AssemblyTitle>
+    <Description>ReelTuck – Tải video YouTube, Facebook &amp; TikTok thành MP4</Description>
+    <Authors>canona</Authors>
+    <Copyright>Copyright © 2026 canona. MIT License.</Copyright>
+    <Version>1.0.0</Version>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Bộ nhận diện thương hiệu: thay file trong thư mục assets\ ở gốc repo rồi build lại -->
+    <BrandAssetsDir>$(MSBuildThisFileDirectory)..\..\assets\</BrandAssetsDir>
+    <ApplicationIcon Condition="Exists('$(BrandAssetsDir)app.ico')">$(BrandAssetsDir)app.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="WPF-UI" Version="4.3.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- WPF không tự thêm 2 namespace này vào ImplicitUsings -->
+    <Using Include="System.IO" />
+    <Using Include="System.Net.Http" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ReelTuck.Core\ReelTuck.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Nhúng vào exe để luôn có logo/icon dự phòng -->
+    <Resource Include="$(BrandAssetsDir)logo.png" Link="assets\logo.png" Condition="Exists('$(BrandAssetsDir)logo.png')" />
+    <Resource Include="$(BrandAssetsDir)app.ico" Link="assets\app.ico" Condition="Exists('$(BrandAssetsDir)app.ico')" />
+    <!-- Chép thêm ra cạnh exe: thay file ở đây là app nhận logo mới ngay khi mở lại, không cần build -->
+    <None Include="$(BrandAssetsDir)logo.png;$(BrandAssetsDir)app.ico" Link="assets\%(Filename)%(Extension)"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+  </ItemGroup>
+
+</Project>

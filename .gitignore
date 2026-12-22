@@ -1,0 +1,62 @@
+# ===== .NET build output =====
+[Bb]in/
+[Oo]bj/
+publish/
+dist/
+artifacts/
+TestResults/
+*.binlog
+*.nupkg
+*.snupkg
+
+# ===== IDE / editor =====
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.userprefs
+*.DotSettings.user
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ===== Công cụ đi kèm (không commit binary bên thứ ba — xem THIRD_PARTY_NOTICES.md) =====
+tools/
+yt-dlp.exe
+ffmpeg.exe
+ffprobe.exe
+node.exe
+deno.exe
+bun.exe
+qjs.exe
+
+# ===== Cấu hình cá nhân, cookie, log cục bộ =====
+settings.json
+history.json
+*.bak
+cookies*.txt
+*.cookies
+*.log
+.env
+.env.*
+
+# ===== File video / âm thanh / tải dở =====
+*.mp4
+*.m4a
+*.mp3
+*.webm
+*.mkv
+*.mov
+*.opus
+*.part
+*.part-Frag*
+*.ytdl
+*.tmp
+*.temp
+
+# ===== Cache =====
+__pycache__/
+*.py[cod]
+.cache/

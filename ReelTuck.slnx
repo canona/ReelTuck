@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ReelTuck.App/ReelTuck.App.csproj" />
+    <Project Path="src/ReelTuck.Core/ReelTuck.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ReelTuck.Core.Tests/ReelTuck.Core.Tests.csproj" />
+  </Folder>
+</Solution>

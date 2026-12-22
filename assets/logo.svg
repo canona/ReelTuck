@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ReelTuck — logo vector gốc (lưới 512 × 512).
+
+  Ý tưởng: thẻ gập màu kem ngà, đáy cắt chữ V hướng xuống (= tải về), tam giác "phát" khoét rỗng ở giữa,
+  vạch đế bên dưới, đặt trên khối vuông bo góc xanh mực đậm. Chỉ dùng hình đặc, không dùng nét (stroke),
+  nên vẫn rõ ở 16 × 16.
+
+  BẢNG MÀU — lấy mẫu từ assets/logo_source.png. Muốn đổi màu: tìm & thay đúng 2 mã dưới đây trong file này.
+    Nền xanh mực đậm : #1B263C
+    Kem ngà ấm       : #FCFAF2
+
+  data-min-size="32": phần tử chỉ được vẽ khi icon từ 32 px trở lên (vạch đế quá mảnh ở 16/24 px nên bỏ).
+  Sau khi sửa file này, chạy:  powershell -File scripts/build-icons.ps1
+  để xuất lại assets/logo.png và assets/app.ico.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <title>ReelTuck</title>
+  <!-- Khối vuông bo góc; phần ngoài góc bo trong suốt -->
+  <rect id="tile" x="16" y="16" width="480" height="480" rx="104" ry="104" fill="#1B263C" />
+  <!-- Thẻ gập chữ V + tam giác phát khoét rỗng (2 đường ngược chiều, evenodd) -->
+  <path id="card" fill="#FCFAF2" fill-rule="evenodd"
+        d="M188,84 L324,84 Q346,84 346,106 L346,218 Q346,228 356,228 L377,228 Q408,228 386.1,249.9 L274.4,361.6 Q256,380 237.6,361.6 L125.9,249.9 Q104,228 135,228 L156,228 Q166,228 166,218 L166,106 Q166,84 188,84 Z
+           M220,208.1 L220,271.9 Q220,296 240.9,284 L296.7,252.2 Q318,240 296.7,227.8 L240.9,196 Q220,184 220,208.1 Z" />
+  <!-- Vạch đế -->
+  <rect id="base" data-min-size="32" x="148" y="404" width="216" height="32" rx="16" ry="16" fill="#FCFAF2" />
+</svg>
